@@ -142,7 +142,7 @@ async function send(text, heard) {
   const tReq = performance.now()
   const wait = addMsg('bot', '<p class="interim">…</p>')
   try {
-    const res = await fetch('/api/turn', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, history, voice: voiceMode, sid }) })
+    const res = await fetch('/api/turn', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, history, voice: voiceMode, sid, prev: turnsLog.length ? turnsLog[turnsLog.length - 1] : undefined }) })
     const r = await res.json()
     const tRes = performance.now()
     if (!res.ok) throw new Error(r.error || `Error ${res.status}`)

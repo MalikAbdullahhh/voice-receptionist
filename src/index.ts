@@ -39,7 +39,7 @@ export default {
       const row = await env.DB.prepare('INSERT INTO daily (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1 RETURNING n').bind(today).first<{ n: number }>()
       if ((row?.n ?? 0) > Number(env.DAILY_CAP)) return json({ error: "Today's free calls are used up. The receptionist is back tomorrow." }, 503)
     }
-    let body: { text?: string; history?: Msg[]; voice?: Voice; sid?: string; at?: number }
+    let body: { text?: string; history?: Msg[]; voice?: Voice; sid?: string; at?: number; prev?: Record<string, unknown> }
     try { body = await req.json() } catch { return json({ error: 'Bad JSON' }, 400) }
     const text = String(body.text ?? '').trim().slice(0, 400)
     if (!text) return json({ error: 'Say something first.' }, 400)
@@ -48,6 +48,10 @@ export default {
     const sid = await sha(`${String(body.sid ?? '')}|${isEval ? 'eval' : ip}`)
     // the eval may pin "now" so its conversations always see the same week
     const at = isEval && typeof body.at === 'number' ? body.at : Date.now()
+
+    // timings of the previous turn, measured in the browser (numbers only)
+    const p = body.prev, n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 60_000 ? Math.round(x) : null)
+    if (!isEval && p && typeof p === 'object') await env.DB.prepare('INSERT INTO client_timings (ts, hearing, network, voice, total, spoken, voice_kind) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(Date.now(), n(p.hearing), n(p.network), n(p.voice), n(p.total), p.hearing != null ? 1 : 0, String(body.voice ?? '')).run()
 
     const t0 = Date.now()
     try {
