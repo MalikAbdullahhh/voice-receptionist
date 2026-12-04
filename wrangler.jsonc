@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "voice-receptionist",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "ai": { "binding": "AI" },
+  "d1_databases": [{ "binding": "DB", "database_name": "voice-receptionist", "database_id": "72adefa2-1942-4115-92d3-57c958acd352" }],
+  "ratelimits": [{ "name": "RL", "namespace_id": "4313", "simple": { "limit": 15, "period": 60 } }],
+  "vars": { "DAILY_CAP": "150" },
+  "routes": [{ "pattern": "voice.abdullahmalik.work", "custom_domain": true }]
+}

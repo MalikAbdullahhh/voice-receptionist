@@ -1,0 +1,20 @@
+{
+  "name": "voice-receptionist",
+  "version": "1.0.0",
+  "description": "A phone receptionist for a clinic that speaks English, Urdu, or both in one sentence. Browser speech in and out, one model call per turn, bookings checked in code.",
+  "scripts": {
+    
+    "eval": "node scripts/eval.mjs",
+    "typecheck": "tsc -p .",
+    "deploy": "tsc -p . && wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "author": "Abdullah Malik (https://abdullahmalik.work)",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "typescript": "^7.0.2"
+  }
+}

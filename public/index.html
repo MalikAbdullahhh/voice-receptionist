@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bolo · a clinic receptionist that speaks English, Urdu, or both</title>
+  <meta name="description" content="A voice receptionist for a clinic that understands English, Urdu, or both in one sentence, books appointments, reads them back before booking, and shows where every second of the reply goes.">
+  <meta property="og:title" content="Bolo · a receptionist that speaks English, Urdu, or both in one sentence">
+  <meta property="og:description" content="Call a demo clinic in your browser. Speak Urdu, English, or mix them. It books, reads back, and shows the latency of every turn.">
+  <meta property="og:image" content="https://voice.abdullahmalik.work/og.png">
+  <meta property="og:url" content="https://voice.abdullahmalik.work">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script>try { if (localStorage.getItem('bolo-theme') === 'dark') document.documentElement.dataset.theme = 'dark' } catch (e) {} document.documentElement.classList.add('js')</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500..800&family=Manrope:wght@400..700&family=Azeret+Mono:wght@400;500&family=Noto+Nastaliq+Urdu:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#call">Skip to the call</a>
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="#top" aria-label="Bolo home">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect class="lg-b" x="2" y="2" width="28" height="28" rx="9"/><path class="lg-w" d="M9 16v0M12.5 12v8M16 9v14M19.5 12v8M23 15v2"/></svg>
+        <span>Bolo</span><span class="ur brand-ur">بولو</span>
+      </a>
+      <nav class="links" aria-label="Sections">
+        <a href="#call">Call</a><a href="#seconds">Where the seconds go</a><a href="#how">How it works</a><a href="#tests">Tests</a><a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-r">
+        <a class="icon-btn" href="https://github.com/MalikAbdullahhh/voice-receptionist" target="_blank" rel="noopener" aria-label="Source code on GitHub"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.7 9.7 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark theme"><svg class="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+        <a class="btn btn-ink sm" href="#hire">Get one for your clinic</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="call">
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <p class="kicker"><span class="dot"></span>Live demo · a made-up clinic in Lahore</p>
+          <h1>A receptionist that speaks <span class="hl">English</span>, <span class="ur hl-ur">اردو</span>, or both in one sentence.</h1>
+          <p class="lead">Call the demo clinic from your browser. Ask about doctors, fees or timings, and book an appointment. It reads the booking back before it makes it, and shows you where every second of each reply went.</p>
+          <ul class="tries" id="tries" aria-label="Things to try"></ul>
+          <p class="note">Works best in Chrome or Edge, on a laptop or Android phone. No sign-up. Your voice is turned into text by your browser; this site only receives the text.</p>
+        </div>
+
+        <div class="phone" aria-label="Call the demo clinic">
+          <div class="ph-head">
+            <div class="ph-id"><span class="av">DC</span><div><b>Demo Family Clinic</b><small><i class="live"></i><span id="phStatus">Reception · tap the button to talk</span></small></div></div>
+            <button class="icon-btn sm" id="resetBtn" type="button" aria-label="Start a new call" title="New call"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M20 20v-6h-6M5.5 15a7 7 0 0 0 12.3 2M18.5 9A7 7 0 0 0 6.2 7"/></svg></button>
+          </div>
+          <div class="thread" id="thread" aria-live="polite">
+            <div class="msg bot"><p>Assalam-o-alaikum! Demo Family Clinic. How can I help? <span class="ur">آپ اردو میں بھی بات کر سکتے ہیں۔</span></p></div>
+          </div>
+          <div class="ph-foot">
+            <div class="seg" role="radiogroup" aria-label="Language you will speak">
+              <button role="radio" aria-checked="true" data-l="ur" type="button"><span class="ur">اردو</span> / mixed</button>
+              <button role="radio" aria-checked="false" data-l="en" type="button">English</button>
+            </div>
+            <div class="talk-row">
+              <canvas id="level" width="200" height="56" aria-hidden="true"></canvas>
+              <button class="talk" id="talkBtn" type="button" aria-label="Tap to talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+              <span class="voice-tag" id="voiceTag">voice: checking…</span>
+            </div>
+            <form class="type" id="typeForm" autocomplete="off"><input id="typeIn" maxlength="300" placeholder="…or type: kal Dr Sana ka appointment mil sakta hai?" aria-label="Type instead"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="seconds">
+      <div class="wrap">
+        <div class="sec-head">
+          <div><p class="eyebrow">Where the seconds go</p><h2>Every turn, timed in stages.</h2></div>
+          <p class="sec-sub">The silence after you stop talking is what makes a voice bot feel slow. This chart splits it up for your last turn, and the table keeps the median for this call.</p>
+        </div>
+        <div class="wf panel">
+          <div class="wf-chart" id="wfChart"><p class="empty">Say or type something above, and your turn appears here.</p></div>
+          <div class="wf-side">
+            <table class="wf-table" id="wfTable"><thead><tr><th>Stage</th><th>Last</th><th>Median</th></tr></thead><tbody></tbody></table>
+            <p class="wf-note" id="wfNote">Medians are for this call only. The tested numbers are in <a href="#tests">Tests</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec alt" id="how">
+      <div class="wrap">
+        <div class="sec-head">
+          <div><p class="eyebrow">How it works</p><h2>The model talks. Code books.</h2></div>
+          <p class="sec-sub">One model call per turn, with today's free slots already in it. The model may only propose a time. Code checks it, and books only what was read back and confirmed.</p>
+        </div>
+        <ol class="flow">
+          <li><span class="n">1</span><h3>Hear</h3><p>Your browser turns speech into text, in English or Urdu. Mixed sentences come through in Urdu script with the English words kept.</p></li>
+          <li><span class="n">2</span><h3>Think</h3><p>Llama 3.3 70B gets the clinic, the doctors and every free slot for the next 6 days, and answers in your language as JSON.</p></li>
+          <li><span class="n">3</span><h3>Check</h3><p>Code refuses any time that isn't free, books only the slot it read back to you, and the database won't give one slot to two callers.</p></li>
+          <li><span class="n">4</span><h3>Speak</h3><p>Your browser reads the reply aloud: an Urdu voice if your device has one, otherwise a Hindi voice reading the same words in Hindi letters.</p></li>
+        </ol>
+        <ul class="rules">
+          <li><b>Read back before booking.</b> If the model tries to book something it never read back, code makes it read back first.</li>
+          <li><b>No phone numbers or CNIC.</b> It asks for a first name only.</li>
+          <li><b>Emergencies go to 1122.</b> Chest pain or trouble breathing gets "call 1122 now", not an appointment.</li>
+          <li><b>"Kal" means tomorrow.</b> In Urdu it can mean yesterday too. For bookings it's read as tomorrow, and the date is always read back.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="sec" id="tests">
+      <div class="wrap">
+        <div class="sec-head">
+          <div><p class="eyebrow">Tests</p><h2 id="testsTitle">Scripted calls, checked by code.</h2></div>
+          <p class="sec-sub" id="testsSub">Conversations in English, Urdu, Roman Urdu and mixed, run against the live receptionist. Each one is checked for what actually happened in the database, not for what the bot said.</p>
+        </div>
+        <div class="tests panel" id="testsBox"><p class="empty">The test run will appear here.</p></div>
+      </div>
+    </section>
+
+    <section class="sec alt" id="faq">
+      <div class="wrap faq-grid">
+        <div><p class="eyebrow">FAQ</p><h2>Fair questions.</h2><p class="sec-sub">The code and the test conversations are on GitHub.</p></div>
+        <div class="faq">
+          <details open><summary>Which browser should I use?</summary><p>Chrome or Edge on a laptop, or Chrome on Android. They have speech recognition for Urdu (ur-PK) and English. Safari and Firefox can still use the typing box, and the reply is still spoken.</p></details>
+          <details><summary>Where does my voice go?</summary><p>To your browser's speech service, which turns it into text. In Chrome, that service is run by Google. This site never receives audio: only the text, and it doesn't store that either. It logs the time each turn took and whether a booking happened.</p></details>
+          <details><summary>Why does the Urdu voice sound Hindi?</summary><p>Many devices have no Urdu voice installed. Then the reply is written out in Hindi letters and read by a Hindi voice. For everyday clinic words, spoken Urdu and Hindi sound almost the same. A real deployment would use a proper Urdu text-to-speech service.</p></details>
+          <details><summary>Is the clinic real?</summary><p>No. The clinic, the doctors, the fees and the address are made up. Bookings are demo bookings, they clear after the day passes, and only a first name is kept.</p></details>
+          <details><summary>Can it work over a real phone line?</summary><p>Yes, with a telephony provider (Twilio, or a local SIP provider) streaming the call audio to a speech service instead of the browser. The booking logic and the checks stay the same.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="hire">
+      <div class="wrap">
+        <div class="hire">
+          <div>
+            <p class="eyebrow light">Work with me</p>
+            <h2>Missing calls at your front desk?</h2>
+            <p>I'm Abdullah, a frontend developer in Lahore who builds AI tools. I'll set this up with your doctors, timings and fees, test it in the languages your patients actually speak, and connect it to your booking system.</p>
+            <div class="cta-row">
+              <a class="btn btn-saffron" href="https://abdullahmalik.work" target="_blank" rel="noopener">abdullahmalik.work</a>
+              <a class="btn btn-line" href="https://www.linkedin.com/in/abdullahmalik7" target="_blank" rel="noopener">Message me on LinkedIn</a>
+            </div>
+          </div>
+          <ul class="hire-list">
+            <li><b>Your clinic's details</b><span>doctors, timings, fees, location</span></li>
+            <li><b>Tested in your languages</b><span>English, Urdu, Punjabi words, all mixed</span></li>
+            <li><b>Bookings in your system</b><span>a spreadsheet, a calendar, or your clinic software</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot"><div class="wrap foot-in"><span>Built by <a href="https://abdullahmalik.work" target="_blank" rel="noopener">Abdullah Malik</a> · Lahore</span><span><a href="https://github.com/MalikAbdullahhh/voice-receptionist" target="_blank" rel="noopener">Source on GitHub</a> · Cloudflare Workers AI</span></div></footer>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
