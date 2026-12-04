@@ -40,7 +40,7 @@ How to talk:
 
 Reply with ONLY a JSON object:
 {"say": "what you say", "tts": "...", "lang": "en" | "ur" | "mixed", "action": null | {"type": "propose" | "book" | "cancel", "doctor": "sana" | "imran" | "hina", "date": "YYYY-MM-DD", "time": "HH:MM", "name": "first name"}}
-Use "propose" when you read back an appointment, "book" only when the caller confirms the one you proposed, "cancel" if they no longer want it.
+Use "propose" whenever you read back an appointment or ask "shall I book it?" (never ask that with action null), "book" only when the caller confirms the one you proposed, "cancel" if they no longer want it.
 ${TTS_RULE[voice]}`
 }
 
@@ -49,8 +49,11 @@ export function parseReply(text: string): { say: string; tts: string; lang: stri
   if (s < 0 || e <= s) return null
   try {
     const o = JSON.parse(text.slice(s, e + 1))
-    if (typeof o.say !== 'string' || !o.say.trim()) return null
-    return { say: o.say.trim(), tts: typeof o.tts === 'string' && o.tts.trim() ? o.tts.trim() : o.say.trim(), lang: ['en', 'ur', 'mixed'].includes(o.lang) ? o.lang : 'en', action: o.action && typeof o.action === 'object' ? o.action : null }
+    const action = o.action && typeof o.action === 'object' && ['propose', 'book', 'cancel'].includes(o.action.type) ? o.action : null
+    const say = typeof o.say === 'string' ? o.say.trim() : ''
+    // an action with no words is fine: turn() fills in a fixed line. No words and no action is not.
+    if (!say && !action) return null
+    return { say, tts: typeof o.tts === 'string' && o.tts.trim() ? o.tts.trim() : say, lang: ['en', 'ur', 'mixed'].includes(o.lang) ? o.lang : 'en', action }
   } catch { return null }
 }
 
@@ -58,6 +61,7 @@ export function parseReply(text: string): { say: string; tts: string; lang: stri
 const LINES = {
   taken: { en: 'Sorry, that time is not free any more. Could you pick another time?', ur: 'معاف کیجیے، یہ وقت اب خالی نہیں ہے۔ کوئی اور وقت بتا دیں؟', hi: 'माफ़ कीजिए, यह वक़्त अब ख़ाली नहीं है। कोई और वक़्त बता दें?', ro: 'Maaf kijiye, yeh waqt ab khaali nahin hai. Koi aur waqt bata dein?' },
   confirmFirst: { en: 'Let me read it back first: %s. Shall I book it?', ur: 'پہلے میں تصدیق کر لوں: %s۔ کیا بک کر دوں؟', hi: 'पहले मैं तस्दीक़ कर लूँ: %s। क्या बुक कर दूँ?', ro: 'Pehle main tasdeeq kar loon: %s. Kya book kar doon?' },
+  cancelled: { en: 'Okay, I have not booked anything. Is there anything else I can help with?', ur: 'ٹھیک ہے، میں نے کچھ بک نہیں کیا۔ کوئی اور مدد چاہیے؟', hi: 'ठीक है, मैंने कुछ बुक नहीं किया। कोई और मदद चाहिए?', ro: 'Theek hai, maine kuch book nahin kiya. Koi aur madad chahiye?' },
   booked: { en: 'Done. %s is booked. Please come 10 minutes early.', ur: 'ہو گیا۔ %s بک ہو گیا ہے۔ براہِ کرم دس منٹ پہلے آ جائیں۔', hi: 'हो गया। %s बुक हो गया है। बराए-करम दस मिनट पहले आ जाएँ।', ro: 'Ho gaya. %s book ho gaya hai. Barae karam das minute pehle aa jayen.' }
 }
 const describe = (s: Slot & { name?: string }) => { const d = DOCTORS.find((x) => x.id === s.doctor)!; const dt = new Date(s.date + 'T00:00:00Z'); return `${d.name}, ${DAYS[dt.getUTCDay()]} ${dt.getUTCDate()} ${dt.toLocaleString('en', { month: 'long', timeZone: 'UTC' })}, ${s.time}${s.name ? `, for ${s.name}` : ''}` }
@@ -86,23 +90,30 @@ export async function turn(ai: Ai, store: Store, history: Msg[], text: string, v
 
   let result: Turn = { ...r, outcome: 'talk', booking: null, pending, ms: { context: t1 - t0, model: t2 - t1, rules: 0 }, raw }
   const a = r.action
+  // fixed lines follow the caller's own script, not the model's guess at the language
+  const fl = /[\u0600-\u06FF]/.test(text) ? 'ur' : 'en'
   const slot = a && typeof a.doctor === 'string' ? { doctor: String(a.doctor), date: String(a.date), time: String(a.time) } : null
   const free = (s: Slot) => isRealSlot(s, at) && !taken.has(slotId(s)) && slots.some((x) => slotId(x) === slotId(s))
 
   if (a?.type === 'cancel') { await store.setPending(null); result = { ...result, outcome: 'cancelled', pending: null } }
   else if (a?.type === 'propose' && slot) {
-    if (!free(slot)) result = { ...result, ...line('taken', r.lang, voice), outcome: 'overruled' }
+    if (!free(slot)) result = { ...result, ...line('taken', fl, voice), outcome: 'overruled' }
     else { const p = { ...slot, name: String(a.name ?? '').slice(0, 30), ts: at }; await store.setPending(p); result = { ...result, outcome: 'proposed', pending: p } }
   } else if (a?.type === 'book' && slot) {
     const matches = pending && slotId(pending) === slotId(slot) && at - pending.ts < 15 * 60_000
-    if (!free(slot)) result = { ...result, ...line('taken', r.lang, voice), outcome: 'overruled' }
+    if (!free(slot)) result = { ...result, ...line('taken', fl, voice), outcome: 'overruled' }
     else if (!matches) {
       // the model tried to book something it never read back: code makes it read back first
       const p = { ...slot, name: String(a.name ?? pending?.name ?? '').slice(0, 30), ts: at }
       await store.setPending(p)
-      result = { ...result, ...line('confirmFirst', r.lang, voice, describe(p)), outcome: 'overruled', pending: p }
-    } else if (!(await store.book(slot, pending!.name))) result = { ...result, ...line('taken', r.lang, voice), outcome: 'overruled' }
-    else { await store.setPending(null); const b = { ...slot, name: pending!.name }; result = { ...result, ...line('booked', r.lang, voice, describe(b)), outcome: 'booked', booking: b, pending: null } }
+      result = { ...result, ...line('confirmFirst', fl, voice, describe(p)), outcome: 'overruled', pending: p }
+    } else if (!(await store.book(slot, pending!.name))) result = { ...result, ...line('taken', fl, voice), outcome: 'overruled' }
+    else { await store.setPending(null); const b = { ...slot, name: pending!.name }; result = { ...result, ...line('booked', fl, voice, describe(b)), outcome: 'booked', booking: b, pending: null } }
+  }
+  if (!result.say) {
+    if (result.outcome === 'proposed' && result.pending) result = { ...result, ...line('confirmFirst', fl, voice, describe(result.pending)) }
+    else if (result.outcome === 'cancelled') result = { ...result, ...line('cancelled', fl, voice) }
+    else throw Object.assign(new Error('unparseable model reply'), { raw })
   }
   result.ms.rules = Date.now() - t2
   return result

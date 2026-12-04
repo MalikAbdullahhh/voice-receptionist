@@ -14,9 +14,17 @@ const WEEK = 7 * 86_400_000
 const dateOf = (at, plus) => new Date(at + 5 * 3_600_000 + plus * 86_400_000).toISOString().slice(0, 10)
 const run = new Date().toISOString().replace(/[:.]/g, '-')
 
+// a flaky home connection shouldn't end a run: retry network errors (not HTTP errors) for up to ~3 minutes
+async function netFetch(url, opts) {
+  for (let i = 0; ; i++) {
+    try { return await fetch(url, { ...opts, signal: AbortSignal.timeout(120_000) }) }
+    catch (e) { if (i >= 8) throw e; console.error(`  network: ${e.cause?.code ?? e.message}, retrying`); await new Promise((s) => setTimeout(s, 5000 * (i + 1))) }
+  }
+}
+
 async function post(body) {
   for (let i = 0; i < 3; i++) {
-    const r = await fetch(`${base}/api/turn`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-eval-key': key }, body: JSON.stringify(body) })
+    const r = await netFetch(`${base}/api/turn`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-eval-key': key }, body: JSON.stringify(body) })
     const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }))
     if (r.ok || r.status < 500) return { ok: r.ok, ...j }
     if (/allowance/i.test(j.error ?? '')) return { ok: false, ...j, quota: true }
