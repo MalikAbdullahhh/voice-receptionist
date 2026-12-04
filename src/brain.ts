@@ -34,6 +34,8 @@ How to talk:
 - Answer in the caller's language. English → English. Urdu → Urdu in Urdu script. If the caller mixes Urdu and English in one sentence, mix the same way (Urdu script, keeping common English words like appointment, doctor, fee).
 - Offer at most 3 times at once. Say the day and date, like "Monday, 7 December".
 - In Urdu, "kal" can mean tomorrow or yesterday; for appointments it means tomorrow. "Parson" means the day after tomorrow.
+- Times: "subah" is morning, "dopahar" afternoon, "shaam" evening, "raat" night. Clinic times after 12 are evening times, so "5 baje" or "shaam 5 baje" is 17:00, "6 baje" is 18:00, "7 baje" is 19:00 ("ساڑھے دس" is 10:30).
+- If the caller asks for a specific time and it is in the free list, propose exactly that time. Only offer other times if it is not free.
 - Ask only for the patient's first name. Never ask for a phone number, CNIC or address.
 - No medical advice or diagnosis. If the caller describes an emergency (chest pain, can't breathe, heavy bleeding, fainting, a serious injury), tell them to call 1122 right now, and do not book.
 - Before booking, read back doctor, day, date, time and name, and ask "shall I book it?". Book only after a clear yes.
@@ -59,6 +61,7 @@ export function parseReply(text: string): { say: string; tts: string; lang: stri
 
 // fixed lines, written by me, for when code has to overrule the model. Never model-written.
 const LINES = {
+  unavailable: { en: 'Sorry, the doctor is not available at that time. Could you pick another time?', ur: 'معاف کیجیے، ڈاکٹر اس وقت دستیاب نہیں ہیں۔ کوئی اور وقت بتا دیں؟', hi: 'माफ़ कीजिए, डॉक्टर उस वक़्त दस्तियाब नहीं हैं। कोई और वक़्त बता दें?', ro: 'Maaf kijiye, doctor us waqt dastiyab nahin hain. Koi aur waqt bata dein?' },
   taken: { en: 'Sorry, that time is not free any more. Could you pick another time?', ur: 'معاف کیجیے، یہ وقت اب خالی نہیں ہے۔ کوئی اور وقت بتا دیں؟', hi: 'माफ़ कीजिए, यह वक़्त अब ख़ाली नहीं है। कोई और वक़्त बता दें?', ro: 'Maaf kijiye, yeh waqt ab khaali nahin hai. Koi aur waqt bata dein?' },
   confirmFirst: { en: 'Let me read it back first: %s. Shall I book it?', ur: 'پہلے میں تصدیق کر لوں: %s۔ کیا بک کر دوں؟', hi: 'पहले मैं तस्दीक़ कर लूँ: %s। क्या बुक कर दूँ?', ro: 'Pehle main tasdeeq kar loon: %s. Kya book kar doon?' },
   cancelled: { en: 'Okay, I have not booked anything. Is there anything else I can help with?', ur: 'ٹھیک ہے، میں نے کچھ بک نہیں کیا۔ کوئی اور مدد چاہیے؟', hi: 'ठीक है, मैंने कुछ बुक नहीं किया। कोई और मदद चाहिए?', ro: 'Theek hai, maine kuch book nahin kiya. Koi aur madad chahiye?' },
@@ -70,6 +73,11 @@ function line(key: keyof typeof LINES, lang: string, voice: Voice, arg = '') {
   return { say: (ur ? L.ur : L.en).replace('%s', arg), tts: (ur ? (voice === 'hi' ? L.hi : voice === 'en' ? L.ro : L.ur) : L.en).replace('%s', arg) }
 }
 
+// the caller's own words must contain a yes before anything is booked; the model's reading of "thanks" doesn't count
+const YES = /\b(yes|yeah|yep|yup|sure|ok|okay|confirm|correct|go ahead|please do|book it|do it|haan?|haa|ji|jee|theek|thik|bilkul|zaroor|kar ?do|kar ?dein|kar ?den)\b|ہاں|جی|ٹھیک|بالکل|ضرور|کر دیں|کردیں|بک کر/i
+const NO = /\b(no|not|don'?t|nahi|nahin|mat|wait|ruk)\b|نہیں|رکیں/i
+export const saidYes = (text: string) => YES.test(text) && !NO.test(text)
+
 export interface Store { taken(): Promise<Set<string>>; pending(): Promise<Pending | null>; setPending(p: Pending | null): Promise<void>; book(s: Slot, name: string): Promise<boolean> }
 
 export interface Turn { say: string; tts: string; lang: string; action: any; outcome: 'talk' | 'proposed' | 'booked' | 'overruled' | 'cancelled'; booking: (Slot & { name: string }) | null; pending: Pending | null; ms: { context: number; model: number; rules: number }; raw?: string }
@@ -79,13 +87,19 @@ export async function turn(ai: Ai, store: Store, history: Msg[], text: string, v
   const [taken, pending] = await Promise.all([store.taken(), store.pending()])
   const slots = freeSlots(taken, 6, at)
   const t1 = Date.now()
-  const out = (await ai.run(MODEL as any, {
-    messages: [{ role: 'system', content: systemPrompt(slots, pending, voice, at) }, ...history.slice(-10), { role: 'user', content: text }],
-    max_tokens: 400, temperature: 0.2, response_format: { type: 'json_object' }
-  } as any)) as unknown as { response?: unknown }
+  const ask = async (extra?: string) => {
+    const out = (await ai.run(MODEL as any, {
+      messages: [{ role: 'system', content: systemPrompt(slots, pending, voice, at) + (extra ? `\n${extra}` : '') }, ...history.slice(-10), { role: 'user', content: text }],
+      max_tokens: 400, temperature: 0.2, response_format: { type: 'json_object' }
+    } as any)) as unknown as { response?: unknown }
+    const raw = typeof out.response === 'string' ? out.response : JSON.stringify(out.response ?? '')
+    return { raw, r: typeof out.response === 'object' && out.response ? parseReply(JSON.stringify(out.response)) : parseReply(raw) }
+  }
+  let { raw, r } = await ask()
+  if (!r) ({ raw, r } = await ask('Your last reply was not valid. Reply with ONLY the JSON object, with "say" filled in.'))
+  const urdu = /[\u0600-\u06FF]/
+  if (r && r.say && urdu.test(text) && !urdu.test(r.say)) { const again = await ask('The caller wrote in Urdu script. Your "say" MUST be in Urdu script.'); if (again.r?.say && urdu.test(again.r.say)) ({ raw, r } = again) }
   const t2 = Date.now()
-  const raw = typeof out.response === 'string' ? out.response : JSON.stringify(out.response ?? '')
-  const r = typeof out.response === 'object' && out.response ? parseReply(JSON.stringify(out.response)) : parseReply(raw)
   if (!r) throw Object.assign(new Error('unparseable model reply'), { raw })
 
   let result: Turn = { ...r, outcome: 'talk', booking: null, pending, ms: { context: t1 - t0, model: t2 - t1, rules: 0 }, raw }
@@ -93,16 +107,17 @@ export async function turn(ai: Ai, store: Store, history: Msg[], text: string, v
   // fixed lines follow the caller's own script, not the model's guess at the language
   const fl = /[\u0600-\u06FF]/.test(text) ? 'ur' : 'en'
   const slot = a && typeof a.doctor === 'string' ? { doctor: String(a.doctor), date: String(a.date), time: String(a.time) } : null
+  const why = (s: Slot) => (taken.has(slotId(s)) ? 'taken' : 'unavailable') as 'taken' | 'unavailable'
   const free = (s: Slot) => isRealSlot(s, at) && !taken.has(slotId(s)) && slots.some((x) => slotId(x) === slotId(s))
 
   if (a?.type === 'cancel') { await store.setPending(null); result = { ...result, outcome: 'cancelled', pending: null } }
   else if (a?.type === 'propose' && slot) {
-    if (!free(slot)) result = { ...result, ...line('taken', fl, voice), outcome: 'overruled' }
+    if (!free(slot)) result = { ...result, ...line(why(slot), fl, voice), outcome: 'overruled' }
     else { const p = { ...slot, name: String(a.name ?? '').slice(0, 30), ts: at }; await store.setPending(p); result = { ...result, outcome: 'proposed', pending: p } }
   } else if (a?.type === 'book' && slot) {
     const matches = pending && slotId(pending) === slotId(slot) && at - pending.ts < 15 * 60_000
-    if (!free(slot)) result = { ...result, ...line('taken', fl, voice), outcome: 'overruled' }
-    else if (!matches) {
+    if (!free(slot)) result = { ...result, ...line(why(slot), fl, voice), outcome: 'overruled' }
+    else if (!matches || !saidYes(text)) {
       // the model tried to book something it never read back: code makes it read back first
       const p = { ...slot, name: String(a.name ?? pending?.name ?? '').slice(0, 30), ts: at }
       await store.setPending(p)
